@@ -2,12 +2,31 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { format } from "date-fns";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Home,
+  Search,
+  Filter,
+  X,
+  Check,
+  AlertTriangle,
+  AlertCircle,
+  Clock,
+  Monitor,
+  Box,
+  RefreshCw,
+} from "lucide-react";
+
+// ============================================================
+// TYPES & MOCK DATA
+// ============================================================
 
 type LogLevel = "benign" | "suspicious" | "malicious";
 
 type LogItem = {
   id: string;
-  time: string;
+  timestamp: Date;
   level: LogLevel;
   deviceId: string;
   deviceName: string;
@@ -17,143 +36,334 @@ type LogItem = {
   message: string;
 };
 
-// Sample log data
-const ALL_LOGS: LogItem[] = [
+const mockLogs: LogItem[] = [
   {
-    id: "g-001",
-    time: "2026-02-02 18:20:12",
+    id: "evt-001",
+    timestamp: new Date("2026-03-11T18:20:12"),
     level: "suspicious",
     deviceId: "pc-001",
     deviceName: "Analyst-PC-01",
     appId: "ssh",
     appName: "SSH",
-    source: "45.77.x.x",
-    message: "Multiple failed SSH login attempts detected.",
+    source: "45.77.102.55",
+    message: "Multiple failed SSH login attempts detected from external IP.",
   },
   {
-    id: "g-002",
-    time: "2026-02-02 18:21:40",
+    id: "evt-002",
+    timestamp: new Date("2026-03-11T18:21:40"),
     level: "malicious",
     deviceId: "pc-001",
     deviceName: "Analyst-PC-01",
     appId: "ssh",
     appName: "SSH",
-    source: "45.77.x.x",
+    source: "45.77.102.55",
     message:
-      "Successful login after failures followed by privilege escalation.",
+      "Successful login after 47 failed attempts followed by privilege escalation.",
   },
   {
-    id: "g-003",
-    time: "2026-02-02 18:12:33",
+    id: "evt-003",
+    timestamp: new Date("2026-03-11T18:12:33"),
     level: "suspicious",
     deviceId: "srv-002",
     deviceName: "Web-Server-02",
     appId: "nginx",
     appName: "Nginx",
     source: "203.0.113.10",
-    message: "High HTTP request rate from single IP (possible scanning).",
+    message:
+      "High request rate (1,240 req/min) from single IP. Possible scanning.",
   },
   {
-    id: "g-004",
-    time: "2026-02-02 18:13:10",
+    id: "evt-004",
+    timestamp: new Date("2026-03-11T18:13:10"),
     level: "malicious",
     deviceId: "srv-002",
     deviceName: "Web-Server-02",
     appId: "nginx",
     appName: "Nginx",
     source: "203.0.113.10",
-    message: "Attempted path traversal attack detected.",
+    message: "Path traversal attack blocked: /../../etc/passwd",
   },
   {
-    id: "g-005",
-    time: "2026-02-02 17:55:10",
+    id: "evt-005",
+    timestamp: new Date("2026-03-11T17:55:10"),
     level: "benign",
     deviceId: "pc-001",
     deviceName: "Analyst-PC-01",
     appId: "auth",
     appName: "Auth Service",
     source: "10.1.1.20",
-    message: "User login successful.",
+    message: "User 'analyst' logged in via SSO. Session established.",
+  },
+  {
+    id: "evt-006",
+    timestamp: new Date("2026-03-11T17:45:22"),
+    level: "benign",
+    deviceId: "srv-003",
+    deviceName: "API-Gateway-01",
+    appId: "api",
+    appName: "API Service",
+    source: "10.0.0.15",
+    message: "Health check passed. All endpoints responding.",
+  },
+  {
+    id: "evt-007",
+    timestamp: new Date("2026-03-11T17:30:05"),
+    level: "suspicious",
+    deviceId: "pc-004",
+    deviceName: "Dev-Laptop-04",
+    appId: "chrome",
+    appName: "Chrome",
+    source: "unknown",
+    message: "Browser extension flagged as potentially unwanted software.",
+  },
+  {
+    id: "evt-008",
+    timestamp: new Date("2026-03-11T16:58:33"),
+    level: "benign",
+    deviceId: "srv-002",
+    deviceName: "Web-Server-02",
+    appId: "docker",
+    appName: "Docker",
+    message: "Container 'web-app-v2.3.1' deployed successfully.",
   },
 ];
 
-function LevelBadge({ level }: { level: LogLevel }) {
-  const cls =
-    level === "benign"
-      ? "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30"
-      : level === "suspicious"
-        ? "bg-amber-500/15 text-amber-300 ring-amber-500/30"
-        : "bg-rose-500/15 text-rose-300 ring-rose-500/30";
+// ============================================================
+// COMPONENTS
+// ============================================================
 
-  const label =
-    level === "benign"
-      ? "Benign"
-      : level === "suspicious"
-        ? "Suspicious"
-        : "Malicious";
+const ANIM_DURATION = 0.15;
+const STAGGER_DELAY = 0.02;
+
+const staggerContainer = {
+  animate: {
+    transition: {
+      staggerChildren: STAGGER_DELAY,
+    },
+  },
+};
+
+const staggerItem = {
+  initial: { opacity: 0, y: 10 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: ANIM_DURATION, ease: "easeOut" as const },
+  },
+};
+
+function LevelBadge({ level }: { level: LogLevel }) {
+  const config = {
+    benign: {
+      bg: "var(--accent-success-soft)",
+      color: "var(--accent-success)",
+      label: "Benign",
+      Icon: Check,
+    },
+    suspicious: {
+      bg: "var(--accent-warning-soft)",
+      color: "var(--accent-warning)",
+      label: "Suspicious",
+      Icon: AlertTriangle,
+    },
+    malicious: {
+      bg: "var(--accent-danger-soft)",
+      color: "var(--accent-danger)",
+      label: "Malicious",
+      Icon: AlertCircle,
+    },
+  };
+
+  const { bg, color, label, Icon } = config[level];
 
   return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-1 text-xs ring-1 ${cls}`}
+    <div
+      className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium shrink-0"
+      style={{ background: bg, color }}
     >
+      <Icon className="w-3.5 h-3.5" />
       {label}
-    </span>
+    </div>
   );
 }
 
-function StatCard({ label, value }: { label: string; value: number }) {
+function StatCard({
+  label,
+  value,
+  accent,
+  icon: Icon,
+}: {
+  label: string;
+  value: number;
+  accent?: "success" | "warning" | "danger";
+  icon?: React.ElementType;
+}) {
   return (
-    <div className="rounded-2xl bg-zinc-900/60 ring-1 ring-white/10 p-4">
-      <p className="text-sm text-zinc-400">{label}</p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
-    </div>
+    <motion.div className="stat-card" variants={staggerItem}>
+      {accent && <div className={`stat-card-accent ${accent}`} />}
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-[13px] font-medium text-[var(--text-muted)] tracking-wide uppercase">
+            {label}
+          </p>
+          <p className="mt-2 text-3xl font-semibold text-[var(--text-primary)] tracking-tight">
+            {value}
+          </p>
+        </div>
+        {Icon && (
+          <div
+            className="p-2.5 rounded-xl"
+            style={{
+              background: accent
+                ? `var(--accent-${accent}-soft)`
+                : "var(--bg-muted)",
+            }}
+          >
+            <Icon
+              className="w-5 h-5"
+              style={{
+                color: accent ? `var(--accent-${accent})` : "var(--text-muted)",
+              }}
+            />
+          </div>
+        )}
+      </div>
+    </motion.div>
   );
 }
 
 function Chip({ text, onRemove }: { text: string; onRemove: () => void }) {
   return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-zinc-900 px-3 py-1 text-xs ring-1 ring-white/10">
-      <span className="text-zinc-200">{text}</span>
+    <motion.span
+      initial={{ opacity: 0, scale: 0.9 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.9 }}
+      transition={{ duration: 0.1 }}
+      className="chip"
+    >
+      <span className="text-[var(--text-primary)]">{text}</span>
       <button
         type="button"
         onClick={onRemove}
-        className="text-zinc-400 hover:text-zinc-200"
+        className="chip-remove"
         aria-label={`Remove ${text}`}
       >
-        ✕
+        <X className="w-3 h-3" />
       </button>
-    </span>
+    </motion.span>
   );
 }
+
+function LogRow({ log }: { log: LogItem }) {
+  const formattedTime = format(log.timestamp, "MMM d, HH:mm:ss");
+
+  return (
+    <motion.div
+      variants={staggerItem}
+      layout="position"
+      className="px-4 sm:px-6 py-4 hover:bg-[var(--bg-hover)] transition-colors"
+    >
+      <div className="flex items-start gap-3 sm:gap-4">
+        {/* Timeline dot */}
+        <div className="flex flex-col items-center shrink-0 pt-1">
+          <div
+            className="w-2.5 h-2.5 rounded-full"
+            style={{
+              background:
+                log.level === "malicious"
+                  ? "var(--accent-danger)"
+                  : log.level === "suspicious"
+                    ? "var(--accent-warning)"
+                    : "var(--accent-success)",
+            }}
+          />
+          <div className="w-0.5 flex-1 bg-[var(--border-subtle)] mt-2 min-h-[20px]" />
+        </div>
+
+        {/* Content */}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              {/* Time + Source */}
+              <div className="flex items-center gap-2 sm:gap-3 text-[12px] sm:text-[13px] text-[var(--text-muted)] mb-1.5 flex-wrap">
+                <span className="flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" />
+                  {formattedTime}
+                </span>
+                {log.source && (
+                  <>
+                    <span className="text-[var(--border-default)]">·</span>
+                    <span className="font-mono text-[var(--text-secondary)]">
+                      {log.source}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {/* Message */}
+              <p className="text-[13px] sm:text-[14px] text-[var(--text-primary)] leading-relaxed">
+                {log.message}
+              </p>
+
+              {/* Links */}
+              <div className="mt-2 flex items-center gap-3 sm:gap-4 text-[12px] sm:text-[13px] flex-wrap">
+                <Link
+                  href={`/devices/${log.deviceId}`}
+                  className="flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--accent-primary)]"
+                >
+                  <Monitor className="w-3.5 h-3.5" />
+                  {log.deviceName}
+                </Link>
+                <Link
+                  href={`/devices/${log.deviceId}/apps/${log.appId}`}
+                  className="flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--accent-primary)]"
+                >
+                  <Box className="w-3.5 h-3.5" />
+                  {log.appName}
+                </Link>
+                <span className="font-mono text-[var(--text-muted)] text-[11px]">
+                  {log.id}
+                </span>
+              </div>
+            </div>
+
+            <LevelBadge level={log.level} />
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+// ============================================================
+// MAIN COMPONENT
+// ============================================================
 
 export default function AllLogsPage() {
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [search, setSearch] = useState("");
 
-  // Selected filters (chips)
   const [selectedDevices, setSelectedDevices] = useState<string[]>([]);
   const [selectedApps, setSelectedApps] = useState<string[]>([]);
   const [selectedLevels, setSelectedLevels] = useState<LogLevel[]>([]);
 
-  // Temporary dropdown values (show currently selecting)
   const [devicePick, setDevicePick] = useState("");
   const [appPick, setAppPick] = useState("");
   const [levelPick, setLevelPick] = useState<LogLevel | "">("");
 
   const deviceOptions = useMemo(
-    () => Array.from(new Set(ALL_LOGS.map((l) => l.deviceName))).sort(),
+    () => Array.from(new Set(mockLogs.map((l) => l.deviceName))).sort(),
     [],
   );
 
   const appOptions = useMemo(
-    () => Array.from(new Set(ALL_LOGS.map((l) => l.appName))).sort(),
+    () => Array.from(new Set(mockLogs.map((l) => l.appName))).sort(),
     [],
   );
 
   const filteredLogs = useMemo(() => {
-    let logs = [...ALL_LOGS];
+    let logs = [...mockLogs];
 
-    // Search across message/device/app/source
     const q = search.trim().toLowerCase();
     if (q) {
       logs = logs.filter((l) => {
@@ -166,7 +376,6 @@ export default function AllLogsPage() {
       });
     }
 
-    // Filters
     if (selectedDevices.length > 0) {
       logs = logs.filter((l) => selectedDevices.includes(l.deviceName));
     }
@@ -177,21 +386,19 @@ export default function AllLogsPage() {
       logs = logs.filter((l) => selectedLevels.includes(l.level));
     }
 
-    // Sort by time string (works because format is YYYY-MM-DD HH:mm:ss)
-    //check with real data later********
     logs.sort((a, b) =>
       sortOrder === "newest"
-        ? b.time.localeCompare(a.time)
-        : a.time.localeCompare(b.time),
+        ? b.timestamp.getTime() - a.timestamp.getTime()
+        : a.timestamp.getTime() - b.timestamp.getTime(),
     );
 
     return logs;
   }, [search, selectedDevices, selectedApps, selectedLevels, sortOrder]);
 
-  const total = ALL_LOGS.length;
-  const benign = ALL_LOGS.filter((l) => l.level === "benign").length;
-  const suspicious = ALL_LOGS.filter((l) => l.level === "suspicious").length;
-  const malicious = ALL_LOGS.filter((l) => l.level === "malicious").length;
+  const total = mockLogs.length;
+  const benign = mockLogs.filter((l) => l.level === "benign").length;
+  const suspicious = mockLogs.filter((l) => l.level === "suspicious").length;
+  const malicious = mockLogs.filter((l) => l.level === "malicious").length;
 
   function addDevice(name: string) {
     if (!name) return;
@@ -230,70 +437,94 @@ export default function AllLogsPage() {
     selectedDevices.length + selectedApps.length + selectedLevels.length;
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white">
+    <div className="min-h-screen bg-[var(--bg-base)]">
       {/* Header */}
-      <header className="sticky top-0 z-10 border-b border-white/10 bg-zinc-950/70 backdrop-blur">
-        <div className="mx-auto max-w-6xl px-6 py-4 flex items-center justify-between">
+      <header className="sticky top-0 z-10 border-b border-[var(--border-subtle)] bg-[var(--bg-base)]/95 backdrop-blur-sm">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-semibold">All Logs</h1>
-            <p className="text-sm text-zinc-400">
-              Global view of events across all devices and applications
+            <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)] tracking-tight">
+              Security Events
+            </h1>
+            <p className="mt-0.5 text-[13px] sm:text-[14px] text-[var(--text-secondary)]">
+              Real-time activity feed
             </p>
           </div>
 
-          <Link
-            href="/"
-            className="rounded-xl bg-white text-zinc-950 px-4 py-2 text-sm font-medium hover:bg-zinc-200"
-          >
-            Dashboard
+          <Link href="/" className="btn btn-primary text-[13px] sm:text-[14px]">
+            <Home className="w-4 h-4" />
+            <span className="hidden sm:inline">Dashboard</span>
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-6 space-y-6">
-        {/* Summary */}
-        <section className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          <StatCard label="Total Events" value={total} />
-          <StatCard label="Benign" value={benign} />
-          <StatCard label="Suspicious" value={suspicious} />
-          <StatCard label="Malicious" value={malicious} />
-        </section>
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {/* Stats */}
+        <motion.section
+          className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+          variants={staggerContainer}
+          initial="initial"
+          animate="animate"
+        >
+          <StatCard label="Total" value={total} icon={RefreshCw} />
+          <StatCard
+            label="Benign"
+            value={benign}
+            accent="success"
+            icon={Check}
+          />
+          <StatCard
+            label="Suspicious"
+            value={suspicious}
+            accent="warning"
+            icon={AlertTriangle}
+          />
+          <StatCard
+            label="Malicious"
+            value={malicious}
+            accent="danger"
+            icon={AlertCircle}
+          />
+        </motion.section>
 
-        {/* Controls (keep design clean) */}
-        <section className="rounded-2xl bg-zinc-900/40 ring-1 ring-white/10 p-4 space-y-4">
+        {/* Filters */}
+        <section className="card p-4 sm:p-5 space-y-4">
           {/* Search + Sort */}
           <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search logs (message, device, app, IP)…"
-              className="w-full sm:max-w-md rounded-xl bg-zinc-950 px-4 py-2 text-sm ring-1 ring-white/10 focus:outline-none"
-            />
+            <div className="relative w-full sm:max-w-xs">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[16px] h-[16px] text-[var(--text-muted)] pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search logs..."
+                className="input !pl-11 py-2 bg-[var(--bg-surface)] w-full"
+              />
+            </div>
 
-            <div className="flex items-center gap-2 justify-end">
-              <span className="text-sm text-zinc-400">Sort by</span>
+            <div className="flex items-center gap-2 sm:gap-3">
+              <Filter className="w-4 h-4 text-[var(--text-muted)]" />
               <select
                 value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value as any)}
-                className="rounded-xl bg-zinc-900 px-3 py-2 text-sm ring-1 ring-white/10 focus:outline-none"
+                onChange={(e) =>
+                  setSortOrder(e.target.value as "newest" | "oldest")
+                }
+                className="select w-auto min-w-[120px] py-2.5"
               >
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
               </select>
             </div>
           </div>
 
-          {/* will fix this later**** */}
-          {/* Dropdown picks (++ to chip list) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {/* Device picker */}
+          {/* Filter dropdowns */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="flex gap-2">
               <select
                 value={devicePick}
                 onChange={(e) => setDevicePick(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950 px-3 py-2 text-sm ring-1 ring-white/10 focus:outline-none"
+                className="select flex-1 py-2.5"
               >
-                <option value="">Filter by device…</option>
+                <option value="">Device...</option>
                 {deviceOptions.map((d) => (
                   <option key={d} value={d}>
                     {d}
@@ -303,20 +534,20 @@ export default function AllLogsPage() {
               <button
                 type="button"
                 onClick={() => addDevice(devicePick)}
-                className="shrink-0 rounded-xl bg-zinc-900 px-3 py-2 text-sm ring-1 ring-white/10 hover:bg-zinc-800"
+                className="btn btn-secondary px-3 py-2.5"
+                disabled={!devicePick}
               >
                 Add
               </button>
             </div>
 
-            {/* App picker */}
             <div className="flex gap-2">
               <select
                 value={appPick}
                 onChange={(e) => setAppPick(e.target.value)}
-                className="w-full rounded-xl bg-zinc-950 px-3 py-2 text-sm ring-1 ring-white/10 focus:outline-none"
+                className="select flex-1 py-2.5"
               >
-                <option value="">Filter by application…</option>
+                <option value="">App...</option>
                 {appOptions.map((a) => (
                   <option key={a} value={a}>
                     {a}
@@ -326,20 +557,20 @@ export default function AllLogsPage() {
               <button
                 type="button"
                 onClick={() => addApp(appPick)}
-                className="shrink-0 rounded-xl bg-zinc-900 px-3 py-2 text-sm ring-1 ring-white/10 hover:bg-zinc-800"
+                className="btn btn-secondary px-3 py-2.5"
+                disabled={!appPick}
               >
                 Add
               </button>
             </div>
 
-            {/* Classification picker */}
             <div className="flex gap-2">
               <select
                 value={levelPick}
-                onChange={(e) => setLevelPick(e.target.value as any)}
-                className="w-full rounded-xl bg-zinc-950 px-3 py-2 text-sm ring-1 ring-white/10 focus:outline-none"
+                onChange={(e) => setLevelPick(e.target.value as LogLevel | "")}
+                className="select flex-1 py-2.5"
               >
-                <option value="">Filter by classification…</option>
+                <option value="">Severity...</option>
                 <option value="benign">Benign</option>
                 <option value="suspicious">Suspicious</option>
                 <option value="malicious">Malicious</option>
@@ -347,113 +578,118 @@ export default function AllLogsPage() {
               <button
                 type="button"
                 onClick={() => addLevel(levelPick)}
-                className="shrink-0 rounded-xl bg-zinc-900 px-3 py-2 text-sm ring-1 ring-white/10 hover:bg-zinc-800"
+                className="btn btn-secondary px-3 py-2.5"
+                disabled={!levelPick}
               >
                 Add
               </button>
             </div>
           </div>
 
-          {/* Selected chips */}
-          <div className="flex flex-wrap items-center gap-2">
-            {selectedDevices.map((d) => (
-              <Chip
-                key={`dev-${d}`}
-                text={`Device: ${d}`}
-                onRemove={() =>
-                  setSelectedDevices((prev) => prev.filter((x) => x !== d))
-                }
-              />
-            ))}
-
-            {selectedApps.map((a) => (
-              <Chip
-                key={`app-${a}`}
-                text={`App: ${a}`}
-                onRemove={() =>
-                  setSelectedApps((prev) => prev.filter((x) => x !== a))
-                }
-              />
-            ))}
-
-            {selectedLevels.map((l) => (
-              <Chip
-                key={`lvl-${l}`}
-                text={`Class: ${l}`}
-                onRemove={() =>
-                  setSelectedLevels((prev) => prev.filter((x) => x !== l))
-                }
-              />
-            ))}
-
-            {activeFilterCount > 0 || search.trim() ? (
-              <button
-                type="button"
-                onClick={clearAllFilters}
-                className="ml-auto rounded-xl bg-zinc-900 px-3 py-2 text-xs ring-1 ring-white/10 hover:bg-zinc-800"
+          {/* Active chips */}
+          <AnimatePresence>
+            {(activeFilterCount > 0 || search.trim()) && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="flex flex-wrap items-center gap-2 pt-2 overflow-hidden"
               >
-                Clear all
-              </button>
-            ) : null}
-          </div>
+                {selectedDevices.map((d) => (
+                  <Chip
+                    key={`dev-${d}`}
+                    text={d}
+                    onRemove={() =>
+                      setSelectedDevices((prev) => prev.filter((x) => x !== d))
+                    }
+                  />
+                ))}
+                {selectedApps.map((a) => (
+                  <Chip
+                    key={`app-${a}`}
+                    text={a}
+                    onRemove={() =>
+                      setSelectedApps((prev) => prev.filter((x) => x !== a))
+                    }
+                  />
+                ))}
+                {selectedLevels.map((l) => (
+                  <Chip
+                    key={`lvl-${l}`}
+                    text={l}
+                    onRemove={() =>
+                      setSelectedLevels((prev) => prev.filter((x) => x !== l))
+                    }
+                  />
+                ))}
+                {search.trim() && (
+                  <Chip
+                    text={`Search: "${search.trim()}"`}
+                    onRemove={() => setSearch("")}
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="ml-auto text-[13px] text-[var(--accent-danger)] flex items-center gap-1"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  Clear
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </section>
 
-        {/* Log list*/}
-        <section className="rounded-2xl bg-zinc-900/40 ring-1 ring-white/10 overflow-hidden">
-          <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-            <h2 className="font-semibold">Event Timeline</h2>
-            <p className="text-sm text-zinc-400">
-              Showing {filteredLogs.length} / {ALL_LOGS.length}
-            </p>
+        {/* Event List */}
+        <section className="card">
+          <div className="px-4 sm:px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
+            <div>
+              <h2 className="text-base sm:text-lg font-semibold text-[var(--text-primary)]">
+                Event Timeline
+              </h2>
+              <p className="text-[12px] sm:text-[13px] text-[var(--text-muted)]">
+                Chronological feed
+              </p>
+            </div>
+            <span className="text-[12px] sm:text-[13px] text-[var(--text-muted)] font-mono">
+              {filteredLogs.length}/{mockLogs.length}
+            </span>
           </div>
 
-          <div className="divide-y divide-white/5">
-            {filteredLogs.map((log) => (
-              <div
-                key={log.id}
-                className="px-5 py-4 hover:bg-white/5 transition"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm text-zinc-400">
-                      {log.time}
-                      {log.source ? (
-                        <span className="text-zinc-600"> • {log.source}</span>
-                      ) : null}
-                    </p>
-
-                    <p className="mt-1 text-sm">{log.message}</p>
-
-                    <p className="mt-1 text-xs text-zinc-500">
-                      Device:{" "}
-                      <Link
-                        href={`/devices/${log.deviceId}`}
-                        className="text-zinc-300 hover:underline"
-                      >
-                        {log.deviceName}
-                      </Link>
-                      {" • "}
-                      App:{" "}
-                      <Link
-                        href={`/devices/${log.deviceId}/apps/${log.appId}`}
-                        className="text-zinc-300 hover:underline"
-                      >
-                        {log.appName}
-                      </Link>
-                      {" • "}Event ID: {log.id}
-                    </p>
-                  </div>
-
-                  <LevelBadge level={log.level} />
-                </div>
+          <motion.div
+            className="divide-y divide-[var(--border-subtle)]"
+            variants={staggerContainer}
+            initial="initial"
+            animate="animate"
+          >
+            {filteredLogs.length === 0 ? (
+              <div className="px-6 py-12 text-center">
+                <Search className="w-10 h-10 mx-auto text-[var(--text-muted)] opacity-50 mb-3" />
+                <h3 className="text-[15px] font-medium text-[var(--text-primary)] mb-1">
+                  No events match
+                </h3>
+                <p className="text-[13px] text-[var(--text-secondary)] mb-3">
+                  Adjust your filters
+                </p>
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="btn btn-secondary"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  Reset
+                </button>
               </div>
-            ))}
-          </div>
+            ) : (
+              <AnimatePresence mode="popLayout">
+                {filteredLogs.map((log) => (
+                  <LogRow key={log.id} log={log} />
+                ))}
+              </AnimatePresence>
+            )}
+          </motion.div>
         </section>
-
-        <p className="text-xs text-zinc-500">
-          Tip: Add multiple filters to narrow down investigation quickly.
-        </p>
       </main>
     </div>
   );

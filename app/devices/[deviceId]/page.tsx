@@ -1,286 +1,742 @@
-import Link from "next/link"
+"use client";
 
-type DeviceStatus = "online" | "offline"
+import Link from "next/link";
+import { use } from "react";
+import { formatDistanceToNow } from "date-fns";
+import { motion } from "framer-motion";
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  Monitor,
+  Server,
+  Database,
+  Wifi,
+  WifiOff,
+  Shield,
+  AlertTriangle,
+  RefreshCw,
+  CheckCircle,
+  Zap,
+  Globe,
+  User,
+  MapPin,
+  Cpu,
+  HardDrive,
+  Clock,
+  Box,
+  Activity,
+  Frown,
+} from "lucide-react";
+
+// ============================================================
+// TYPES & MOCK DATA
+// ============================================================
+
+type DeviceStatus = "online" | "offline";
+type DeviceType = "workstation" | "server" | "database";
+
 type AppInfo = {
-  id: string
-  name: string
-  logs24h: number
-  suspicious24h: number
-  malicious24h: number
-}
+  id: string;
+  name: string;
+  logs24h: number;
+  suspicious24h: number;
+  malicious24h: number;
+};
 
 type Device = {
-  id: string
-  name: string
-  hostname: string
-  ip: string
-  status: DeviceStatus
-  lastActivity: string
-  os: string
-  agent: string
-  uptime: string
-  owner: string
-  location: string
-  apps: AppInfo[]
-}
+  id: string;
+  name: string;
+  type: DeviceType;
+  hostname: string;
+  ip: string;
+  status: DeviceStatus;
+  lastActivityDate: Date;
+  os: string;
+  agent: string;
+  uptime: string;
+  owner: string;
+  location: string;
+  apps: AppInfo[];
+};
 
-// Sample device data
-const DEVICES: Device[] = [
+const mockDevices: Device[] = [
   {
     id: "pc-001",
     name: "Analyst-PC-01",
+    type: "workstation",
     hostname: "analyst-pc-01.local",
     ip: "192.168.1.12",
     status: "online",
-    lastActivity: "2 min ago",
+    lastActivityDate: new Date(Date.now() - 2 * 60 * 1000),
     os: "Windows 11 Pro",
     agent: "Log Agent v1.3.2",
     uptime: "3 days 4 hours",
     owner: "Security Team",
     location: "SOC Room",
     apps: [
-      { id: "auth", name: "Auth Service", logs24h: 420, suspicious24h: 2, malicious24h: 0 },
-      { id: "ssh", name: "SSH", logs24h: 160, suspicious24h: 3, malicious24h: 1 },
-      { id: "chrome", name: "Chrome", logs24h: 220, suspicious24h: 1, malicious24h: 0 },
+      {
+        id: "auth",
+        name: "Auth Service",
+        logs24h: 420,
+        suspicious24h: 2,
+        malicious24h: 0,
+      },
+      {
+        id: "ssh",
+        name: "SSH",
+        logs24h: 160,
+        suspicious24h: 3,
+        malicious24h: 1,
+      },
+      {
+        id: "chrome",
+        name: "Chrome",
+        logs24h: 220,
+        suspicious24h: 1,
+        malicious24h: 0,
+      },
     ],
   },
   {
     id: "srv-002",
     name: "Web-Server-02",
+    type: "server",
     hostname: "web-server-02.internal",
     ip: "10.0.0.21",
     status: "online",
-    lastActivity: "8 min ago",
+    lastActivityDate: new Date(Date.now() - 8 * 60 * 1000),
     os: "Ubuntu 22.04 LTS",
     agent: "Log Agent v1.3.2",
     uptime: "12 days 9 hours",
     owner: "Platform Team",
     location: "DC Rack A3",
     apps: [
-      { id: "nginx", name: "Nginx", logs24h: 1240, suspicious24h: 8, malicious24h: 2 },
-      { id: "docker", name: "Docker", logs24h: 300, suspicious24h: 1, malicious24h: 0 },
-      { id: "system", name: "System", logs24h: 560, suspicious24h: 2, malicious24h: 1 },
+      {
+        id: "nginx",
+        name: "Nginx",
+        logs24h: 1240,
+        suspicious24h: 8,
+        malicious24h: 2,
+      },
+      {
+        id: "docker",
+        name: "Docker",
+        logs24h: 300,
+        suspicious24h: 1,
+        malicious24h: 0,
+      },
+      {
+        id: "system",
+        name: "System",
+        logs24h: 560,
+        suspicious24h: 2,
+        malicious24h: 1,
+      },
+    ],
+  },
+  {
+    id: "srv-003",
+    name: "API-Gateway-01",
+    type: "server",
+    hostname: "api-gateway-01.internal",
+    ip: "10.0.0.50",
+    status: "online",
+    lastActivityDate: new Date(Date.now() - 1 * 60 * 1000),
+    os: "Ubuntu 22.04 LTS",
+    agent: "Log Agent v1.3.2",
+    uptime: "28 days 2 hours",
+    owner: "Platform Team",
+    location: "DC Rack A4",
+    apps: [
+      {
+        id: "api",
+        name: "API Service",
+        logs24h: 8920,
+        suspicious24h: 4,
+        malicious24h: 0,
+      },
+      {
+        id: "redis",
+        name: "Redis",
+        logs24h: 1200,
+        suspicious24h: 0,
+        malicious24h: 0,
+      },
     ],
   },
   {
     id: "db-003",
     name: "DB-Node-03",
+    type: "database",
     hostname: "db-node-03.internal",
     ip: "10.0.0.33",
     status: "offline",
-    lastActivity: "1 day ago",
+    lastActivityDate: new Date(Date.now() - 24 * 60 * 60 * 1000),
     os: "Ubuntu 22.04 LTS",
     agent: "Log Agent v1.3.2",
     uptime: "—",
     owner: "Data Team",
     location: "DC Rack B1",
     apps: [
-      { id: "postgres", name: "PostgreSQL", logs24h: 0, suspicious24h: 0, malicious24h: 0 },
-      { id: "system", name: "System", logs24h: 0, suspicious24h: 0, malicious24h: 0 },
+      {
+        id: "postgres",
+        name: "PostgreSQL",
+        logs24h: 0,
+        suspicious24h: 0,
+        malicious24h: 0,
+      },
+      {
+        id: "system",
+        name: "System",
+        logs24h: 0,
+        suspicious24h: 0,
+        malicious24h: 0,
+      },
     ],
   },
-]
+  {
+    id: "pc-004",
+    name: "Dev-Laptop-04",
+    type: "workstation",
+    hostname: "dev-laptop-04.local",
+    ip: "192.168.1.45",
+    status: "online",
+    lastActivityDate: new Date(Date.now() - 15 * 60 * 1000),
+    os: "macOS Sonoma",
+    agent: "Log Agent v1.3.2",
+    uptime: "5 days 12 hours",
+    owner: "Engineering",
+    location: "Building B",
+    apps: [
+      {
+        id: "vscode",
+        name: "VS Code",
+        logs24h: 340,
+        suspicious24h: 0,
+        malicious24h: 0,
+      },
+      {
+        id: "chrome",
+        name: "Chrome",
+        logs24h: 220,
+        suspicious24h: 1,
+        malicious24h: 0,
+      },
+    ],
+  },
+];
+
+// ============================================================
+// HELPERS & ANIMATIONS
+// ============================================================
+
+const ANIM_DURATION = 0.15;
+const STAGGER_DELAY = 0.02;
+
+const staggerContainer = {
+  animate: {
+    transition: {
+      staggerChildren: STAGGER_DELAY,
+    },
+  },
+};
+
+const staggerItem = {
+  initial: { opacity: 0, y: 10 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: ANIM_DURATION, ease: "easeOut" as const },
+  },
+};
+
+function getDeviceIcon(type: DeviceType) {
+  switch (type) {
+    case "workstation":
+      return Monitor;
+    case "server":
+      return Server;
+    case "database":
+      return Database;
+    default:
+      return Monitor;
+  }
+}
+
+// ============================================================
+// COMPONENTS
+// ============================================================
 
 function StatusBadge({ status }: { status: DeviceStatus }) {
-  const cls =
-    status === "online"
-      ? "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30"
-      : "bg-rose-500/15 text-rose-300 ring-rose-500/30"
-
   return (
-    <span className={`rounded-full px-2 py-1 text-xs ring-1 ${cls}`}>
-      {status === "online" ? "Online" : "Offline"}
-    </span>
-  )
-}
-
-function StatCard({ label, value, sub }: { label: string; value: number; sub?: string }) {
-  return (
-    <div className="rounded-2xl bg-zinc-900/60 ring-1 ring-white/10 p-4">
-      <p className="text-sm text-zinc-400">{label}</p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
-      {sub ? <p className="mt-1 text-xs text-zinc-500">{sub}</p> : null}
+    <div className="flex items-center gap-2">
+      {status === "online" ? (
+        <>
+          <span className="pulse-dot" />
+          <span className="text-[14px] font-medium text-[var(--accent-success)]">
+            Online
+          </span>
+        </>
+      ) : (
+        <>
+          <WifiOff className="w-4 h-4 text-[var(--accent-danger)]" />
+          <span className="text-[14px] font-medium text-[var(--accent-danger)]">
+            Offline
+          </span>
+        </>
+      )}
     </div>
-  )
+  );
 }
 
-function DetailRow({ k, v }: { k: string; v: string }) {
+function StatCard({
+  label,
+  value,
+  subtext,
+  accent,
+  icon: Icon,
+}: {
+  label: string;
+  value: string | number;
+  subtext?: string;
+  accent?: "success" | "warning" | "danger";
+  icon?: React.ElementType;
+}) {
   return (
-    <div className="flex justify-between py-2 gap-4">
-      <span className="text-sm text-zinc-400">{k}</span>
-      <span className="text-sm text-white text-right break-all">{v}</span>
-    </div>
-  )
+    <motion.div className="stat-card" variants={staggerItem}>
+      {accent && <div className={`stat-card-accent ${accent}`} />}
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-[13px] font-medium text-[var(--text-muted)] tracking-wide uppercase">
+            {label}
+          </p>
+          <p className="mt-2 text-3xl font-semibold text-[var(--text-primary)] tracking-tight">
+            {value}
+          </p>
+          {subtext && (
+            <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+              {subtext}
+            </p>
+          )}
+        </div>
+        {Icon && (
+          <div
+            className="p-2.5 rounded-xl"
+            style={{
+              background: accent
+                ? `var(--accent-${accent}-soft)`
+                : "var(--bg-muted)",
+            }}
+          >
+            <Icon
+              className="w-5 h-5"
+              style={{
+                color: accent ? `var(--accent-${accent})` : "var(--text-muted)",
+              }}
+            />
+          </div>
+        )}
+      </div>
+    </motion.div>
+  );
 }
 
-export default async function DevicePage({
+function DetailRow({
+  icon: Icon,
+  label,
+  value,
+  mono = false,
+}: {
+  icon: React.ElementType;
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between py-3 gap-4">
+      <div className="flex items-center gap-3 text-[var(--text-muted)]">
+        <Icon className="w-4 h-4" />
+        <span className="text-[13px] sm:text-[14px]">{label}</span>
+      </div>
+      <span
+        className={`text-[13px] sm:text-[14px] text-[var(--text-primary)] text-right ${
+          mono ? "font-mono" : ""
+        }`}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function AppCard({ app, deviceId }: { app: AppInfo; deviceId: string }) {
+  const hasIssues = app.malicious24h > 0 || app.suspicious24h > 0;
+
+  return (
+    <motion.div
+      variants={staggerItem}
+      className="p-4 sm:p-5 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-subtle)] hover:border-[var(--border-hover)] transition-colors"
+    >
+      <div className="flex items-start justify-between mb-3">
+        <div className="flex items-center gap-3">
+          <div
+            className="p-2 rounded-lg"
+            style={{
+              background: hasIssues
+                ? "var(--accent-warning-soft)"
+                : "var(--accent-success-soft)",
+            }}
+          >
+            <Box
+              className="w-4 h-4"
+              style={{
+                color: hasIssues
+                  ? "var(--accent-warning)"
+                  : "var(--accent-success)",
+              }}
+            />
+          </div>
+          <div>
+            <h4 className="text-[14px] sm:text-[15px] font-medium text-[var(--text-primary)]">
+              {app.name}
+            </h4>
+            <p className="text-[11px] sm:text-[12px] text-[var(--text-muted)]">
+              {app.logs24h.toLocaleString()} events
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-3">
+        <div className="text-center p-2 rounded-lg bg-[var(--bg-muted)]">
+          <p
+            className="text-[15px] sm:text-[16px] font-semibold"
+            style={{
+              color:
+                app.suspicious24h > 0
+                  ? "var(--accent-warning)"
+                  : "var(--text-primary)",
+            }}
+          >
+            {app.suspicious24h}
+          </p>
+          <p className="text-[10px] sm:text-[11px] text-[var(--text-muted)] uppercase">
+            Suspicious
+          </p>
+        </div>
+        <div className="text-center p-2 rounded-lg bg-[var(--bg-muted)]">
+          <p
+            className="text-[15px] sm:text-[16px] font-semibold"
+            style={{
+              color:
+                app.malicious24h > 0
+                  ? "var(--accent-danger)"
+                  : "var(--text-primary)",
+            }}
+          >
+            {app.malicious24h}
+          </p>
+          <p className="text-[10px] sm:text-[11px] text-[var(--text-muted)] uppercase">
+            Malicious
+          </p>
+        </div>
+      </div>
+
+      <Link
+        href={`/devices/${deviceId}/apps/${app.id}`}
+        className="btn btn-secondary w-full justify-center text-[12px] sm:text-[13px]"
+      >
+        View Logs
+        <ChevronRight className="w-4 h-4" />
+      </Link>
+    </motion.div>
+  );
+}
+
+// ============================================================
+// MAIN COMPONENT
+// ============================================================
+
+export default function DevicePage({
   params,
 }: {
-  params: Promise<{ deviceId: string }>
+  params: Promise<{ deviceId: string }>;
 }) {
-  const { deviceId } = await params
-  const normalizedId = decodeURIComponent(deviceId).toLowerCase().trim()
+  const { deviceId } = use(params);
+  const normalizedId = decodeURIComponent(deviceId).toLowerCase().trim();
 
-  const device = DEVICES.find((d) => d.id.toLowerCase() === normalizedId)
+  const device = mockDevices.find((d) => d.id.toLowerCase() === normalizedId);
 
   if (!device) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white px-6 py-10">
-        <h1 className="text-xl font-semibold">Device not found</h1>
-        <p className="text-sm text-zinc-400 mt-2">
-          Device ID: <span className="text-zinc-200">{deviceId}</span>
-        </p>
-        <p className="text-xs text-zinc-500 mt-2">
-          Available: {DEVICES.map((d) => d.id).join(", ")}
-        </p>
-        <Link
-          href="/"
-          className="inline-block mt-4 rounded-xl bg-white text-zinc-950 px-4 py-2 text-sm hover:bg-zinc-200"
-        >
-          Back to Dashboard
-        </Link>
+      <div className="min-h-screen bg-[var(--bg-base)] flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <div className="w-16 h-16 mx-auto mb-5 rounded-2xl bg-[var(--accent-danger-soft)] flex items-center justify-center">
+            <Frown className="w-8 h-8 text-[var(--accent-danger)]" />
+          </div>
+          <h1 className="text-xl font-semibold text-[var(--text-primary)] mb-2">
+            Device Not Found
+          </h1>
+          <p className="text-[14px] text-[var(--text-secondary)] mb-2">
+            No device with ID:
+          </p>
+          <p className="font-mono text-[13px] text-[var(--text-muted)] bg-[var(--bg-muted)] px-3 py-2 rounded-lg mb-5">
+            {deviceId}
+          </p>
+          <Link href="/" className="btn btn-primary">
+            <ChevronLeft className="w-4 h-4" />
+            Dashboard
+          </Link>
+        </div>
       </div>
-    )
+    );
   }
 
-  const totalApps = device.apps.length
-  const totalLogs = device.apps.reduce((s, a) => s + a.logs24h, 0)
-  const suspicious = device.apps.reduce((s, a) => s + a.suspicious24h, 0)
-  const malicious = device.apps.reduce((s, a) => s + a.malicious24h, 0)
+  const DeviceIcon = getDeviceIcon(device.type);
+  const lastSeen = formatDistanceToNow(device.lastActivityDate, {
+    addSuffix: true,
+  });
+
+  const totalApps = device.apps.length;
+  const totalLogs = device.apps.reduce((s, a) => s + a.logs24h, 0);
+  const totalSuspicious = device.apps.reduce((s, a) => s + a.suspicious24h, 0);
+  const totalMalicious = device.apps.reduce((s, a) => s + a.malicious24h, 0);
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white">
+    <div className="min-h-screen bg-[var(--bg-base)]">
       {/* Header */}
-      <header className="sticky top-0 z-10 border-b border-white/10 bg-zinc-950/70 backdrop-blur">
-        <div className="mx-auto max-w-6xl px-6 py-4 flex items-center justify-between">
-          <div className="min-w-0">
-            <div className="flex items-center gap-3">
-              <Link href="/" className="text-sm text-zinc-400 hover:text-zinc-200">
-                ← Dashboard
+      <header className="sticky top-0 z-10 border-b border-[var(--border-subtle)] bg-[var(--bg-base)]/95 backdrop-blur-sm">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <Link
+                href="/"
+                className="flex items-center gap-1 text-[13px] sm:text-[14px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span className="hidden sm:inline">Dashboard</span>
               </Link>
-              <span className="text-zinc-700">/</span>
-              <h1 className="text-xl font-semibold truncate">{device.name}</h1>
-              <StatusBadge status={device.status} />
+              <span className="text-[var(--border-default)] hidden sm:inline">
+                /
+              </span>
+              <div className="flex items-center gap-3">
+                <div
+                  className="p-2 rounded-xl"
+                  style={{
+                    background:
+                      device.status === "online"
+                        ? "var(--accent-success-soft)"
+                        : "var(--accent-danger-soft)",
+                  }}
+                >
+                  <DeviceIcon
+                    className="w-5 h-5"
+                    style={{
+                      color:
+                        device.status === "online"
+                          ? "var(--accent-success)"
+                          : "var(--accent-danger)",
+                    }}
+                  />
+                </div>
+                <div>
+                  <h1 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)]">
+                    {device.name}
+                  </h1>
+                  <div className="flex items-center gap-2 sm:gap-3 mt-0.5">
+                    <span className="font-mono text-[12px] sm:text-[13px] text-[var(--text-muted)]">
+                      {device.ip}
+                    </span>
+                    <span className="text-[var(--border-default)]">·</span>
+                    <StatusBadge status={device.status} />
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <p className="text-sm text-zinc-400 mt-1">
-              {device.ip} • Last activity: {device.lastActivity}
-            </p>
+            <Link
+              href="/logs"
+              className="btn btn-primary text-[13px] sm:text-[14px]"
+            >
+              <FileText className="w-4 h-4" />
+              <span className="hidden sm:inline">All Logs</span>
+              <span className="sm:hidden">Logs</span>
+            </Link>
           </div>
-
-          <Link
-            href="/logs"
-            className="rounded-xl bg-white text-zinc-950 px-4 py-2 text-sm font-medium hover:bg-zinc-200"
-          >
-            All Logs
-          </Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-6 space-y-6">
-        {/* Summary */}
-        <section className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          <StatCard label="Applications" value={totalApps} sub="Detected apps" />
-          <StatCard label="Logs (24h)" value={totalLogs} sub="All apps combined" />
-          <StatCard label="Suspicious (24h)" value={suspicious} sub="Needs review" />
-          <StatCard label="Malicious (24h)" value={malicious} sub="High priority" />
-        </section>
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {/* Stats */}
+        <motion.section
+          className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+          variants={staggerContainer}
+          initial="initial"
+          animate="animate"
+        >
+          <StatCard
+            label="Apps"
+            value={totalApps}
+            subtext="Monitored"
+            icon={Box}
+          />
+          <StatCard
+            label="Logs"
+            value={totalLogs.toLocaleString()}
+            subtext="24h"
+            icon={Activity}
+          />
+          <StatCard
+            label="Suspicious"
+            value={totalSuspicious}
+            subtext="Review"
+            accent={totalSuspicious > 0 ? "warning" : undefined}
+            icon={AlertTriangle}
+          />
+          <StatCard
+            label="Malicious"
+            value={totalMalicious}
+            subtext="Priority"
+            accent={totalMalicious > 0 ? "danger" : undefined}
+            icon={Shield}
+          />
+        </motion.section>
 
-        {/* Details + Actions (no onClick, only Links) */}
-        <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Device details */}
-          <div className="lg:col-span-2 rounded-2xl bg-zinc-900/40 ring-1 ring-white/10 overflow-hidden">
-            <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-              <h2 className="font-semibold">Device Details</h2>
-              <p className="text-sm text-zinc-400">Metadata & agent info</p>
-            </div>
-
-            <div className="px-5 py-4 divide-y divide-white/10">
-              <DetailRow k="Device ID" v={device.id} />
-              <DetailRow k="Hostname" v={device.hostname} />
-              <DetailRow k="IP Address" v={device.ip} />
-              <DetailRow k="Status" v={device.status === "online" ? "Online" : "Offline"} />
-              <DetailRow k="Last Activity" v={device.lastActivity} />
-              <DetailRow k="Operating System" v={device.os} />
-              <DetailRow k="Agent" v={device.agent} />
-              <DetailRow k="Uptime" v={device.uptime} />
-              <DetailRow k="Owner" v={device.owner} />
-              <DetailRow k="Location" v={device.location} />
-            </div>
-          </div>
-
-
-         {/* Ai suggestion Dont forget to fix this later *****/}
-          {/* Quick actions */}
-          <div className="rounded-2xl bg-zinc-900/40 ring-1 ring-white/10 overflow-hidden">
-            <div className="px-5 py-4 border-b border-white/10">
-              <h2 className="font-semibold">Quick Actions</h2>
-              <p className="text-sm text-zinc-400 mt-1">Prototype controls</p>
-            </div>
-
-            <div className="px-5 py-4 space-y-3">
-              <Link
-                href="#"
-                className="block text-center rounded-xl bg-zinc-900 px-4 py-2 text-sm ring-1 ring-white/10 hover:bg-zinc-800"
-              >
-                Refresh Device (UI)
-              </Link>
-
-              <Link
-                href="#"
-                className="block text-center rounded-xl bg-zinc-900 px-4 py-2 text-sm ring-1 ring-white/10 hover:bg-zinc-800"
-              >
-                Re-check Agent (UI)
-              </Link>
-
-              <Link
-                href="#"
-                className="block text-center rounded-xl bg-white text-zinc-950 px-4 py-2 text-sm font-medium hover:bg-zinc-200"
-              >
-                Run Mitigation (UI)
-              </Link>
-
-              <p className="text-xs text-zinc-500">
-                These actions are placeholders until backend integration.
+        {/* Details + Actions */}
+        <motion.div
+          className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{
+            duration: ANIM_DURATION,
+            delay: 0.1,
+            ease: "easeOut" as const,
+          }}
+        >
+          {/* Device Details */}
+          <section className="lg:col-span-2 card">
+            <div className="px-4 sm:px-6 py-4 border-b border-[var(--border-subtle)]">
+              <h2 className="text-base sm:text-lg font-semibold text-[var(--text-primary)]">
+                Device Details
+              </h2>
+              <p className="text-[12px] sm:text-[13px] text-[var(--text-muted)]">
+                Configuration info
               </p>
             </div>
-          </div>
-        </section>
+
+            <div className="px-4 sm:px-6 py-2 divide-y divide-[var(--border-subtle)]">
+              <DetailRow
+                icon={HardDrive}
+                label="Device ID"
+                value={device.id}
+                mono
+              />
+              <DetailRow
+                icon={Globe}
+                label="Hostname"
+                value={device.hostname}
+                mono
+              />
+              <DetailRow
+                icon={Wifi}
+                label="IP Address"
+                value={device.ip}
+                mono
+              />
+              <DetailRow
+                icon={device.status === "online" ? CheckCircle : WifiOff}
+                label="Status"
+                value={device.status === "online" ? "Online" : "Offline"}
+              />
+              <DetailRow icon={Clock} label="Last Activity" value={lastSeen} />
+              <DetailRow icon={Cpu} label="OS" value={device.os} />
+              <DetailRow icon={Zap} label="Agent" value={device.agent} mono />
+              <DetailRow
+                icon={RefreshCw}
+                label="Uptime"
+                value={device.uptime}
+              />
+              <DetailRow icon={User} label="Owner" value={device.owner} />
+              <DetailRow
+                icon={MapPin}
+                label="Location"
+                value={device.location}
+              />
+            </div>
+          </section>
+
+          {/* Quick Actions */}
+          <section className="card h-fit">
+            <div className="px-4 sm:px-6 py-4 border-b border-[var(--border-subtle)]">
+              <h2 className="text-base sm:text-lg font-semibold text-[var(--text-primary)]">
+                Actions
+              </h2>
+              <p className="text-[12px] sm:text-[13px] text-[var(--text-muted)]">
+                Quick operations
+              </p>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-3">
+              <button
+                className="btn btn-secondary w-full justify-center cursor-not-allowed opacity-50"
+                disabled
+              >
+                <RefreshCw className="w-4 h-4" />
+                Refresh Device
+              </button>
+
+              <button
+                className="btn btn-secondary w-full justify-center cursor-not-allowed opacity-50"
+                disabled
+              >
+                <CheckCircle className="w-4 h-4" />
+                Check Status
+              </button>
+
+              <button
+                className="btn btn-primary w-full justify-center cursor-not-allowed opacity-50"
+                disabled
+              >
+                <Shield className="w-4 h-4" />
+                Run Mitigation
+              </button>
+
+              <p className="pt-2 text-[11px] sm:text-[12px] text-[var(--text-muted)] text-center">
+                Backend integration pending
+              </p>
+            </div>
+          </section>
+        </motion.div>
 
         {/* Applications */}
-        <section className="rounded-2xl bg-zinc-900/40 ring-1 ring-white/10 overflow-hidden">
-          <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-            <h2 className="font-semibold">Applications</h2>
-            <p className="text-sm text-zinc-400">Select an application to view logs</p>
+        <section>
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-base sm:text-lg font-semibold text-[var(--text-primary)]">
+                Applications
+              </h2>
+              <p className="text-[12px] sm:text-[13px] text-[var(--text-muted)]">
+                Click to view logs
+              </p>
+            </div>
+            <span className="text-[12px] sm:text-[13px] text-[var(--text-muted)] font-mono">
+              {device.apps.length} apps
+            </span>
           </div>
 
-          <div className="divide-y divide-white/5">
+          <motion.div
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4"
+            variants={staggerContainer}
+            initial="initial"
+            animate="animate"
+          >
             {device.apps.map((app) => (
-              <div key={app.id} className="px-5 py-4 hover:bg-white/5 transition">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="font-medium truncate">{app.name}</p>
-                    <p className="text-sm text-zinc-400 mt-1">
-                      Logs (24h): {app.logs24h} • Suspicious: {app.suspicious24h} • Malicious: {app.malicious24h}
-                    </p>
-                  </div>
-
-                  <Link
-                    href={`/devices/${device.id}/apps/${app.id}`}
-                    className="shrink-0 rounded-xl bg-zinc-900 px-4 py-2 text-sm ring-1 ring-white/10 hover:bg-zinc-800"
-                  >
-                    View Logs
-                  </Link>
-                </div>
-              </div>
+              <AppCard key={app.id} app={app} deviceId={device.id} />
             ))}
-          </div>
+          </motion.div>
         </section>
-
-        <p className="text-xs text-zinc-500">
-          Tip: Use <span className="text-zinc-300">All Logs</span> for global monitoring, or view logs per application for investigation.
-        </p>
       </main>
     </div>
-  )
+  );
 }
